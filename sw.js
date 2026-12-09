@@ -1,6 +1,6 @@
 // Money Ledger service worker: keeps the app usable offline.
 // Bump VERSION whenever you change index.html so phones pick up the update.
-const VERSION = 'ml-v1';
+const VERSION = 'ml-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ledger">
 <link rel="manifest" href="manifest.webmanifest">
+<script>try{const t=localStorage.getItem('ml.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,6 +32,24 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .nw{white-space:nowrap;font-variant-numeric:tabular-nums}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px max(8px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px))}
+.bnav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;justify-content:center;font-size:12px;font-weight:700;color:var(--mut);border-radius:12px}
+.bnav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bnav button.on{color:var(--acc)}
+.bnav button.on svg{background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:999px;padding:2px 14px;width:52px;box-sizing:content-box}
+.sheet{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.sheet[hidden]{display:none}
+.shead{position:sticky;top:0;z-index:2;background:var(--band);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,16px);padding-top:calc(12px + env(safe-area-inset-top,0px))}
+.shead h2{font-size:24px;font-weight:800}
+.shead button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;height:40px;padding:0 18px;font-weight:700}
+.tseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;max-width:420px}
+.tseg button{border:0;background:none;min-height:44px;border-radius:9px;font-weight:700;color:var(--mut)}
+.tseg button[aria-pressed=true]{background:var(--acc);color:#fff}
+#toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+#toast:not(.show){opacity:0;visibility:hidden;pointer-events:none}
+#toast{transition:transform .25s,opacity .25s}
+.thm{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:10px;min-width:44px;height:44px;padding:0 12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -64,7 +83,7 @@ button{cursor:pointer}
     <div id="mlabel">&nbsp;</div>
     <button id="next" aria-label="Next month">&#8594;</button>
     <button id="today">This month</button>
-    <button id="goSet">Customise</button>
+    <button id="thBtn" class="thm" type="button" aria-label="Switch light or dark mode">Dark</button>
    </div>
   </div>
   <h2 id="finding">Loading your ledger&hellip;</h2>
@@ -208,7 +227,7 @@ td.amt,th.amt{text-align:right}
 #toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:8px;height:36px;padding:0 12px;font-weight:700}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px;text-align:left}.stack td.act{justify-content:flex-end}.stack td.act::before{content:none}}
 </style>
-<section class="wrap" style="padding-bottom:20px">
+<section class="wrap" style="padding-bottom:20px" id="entries">
  <div class="panel">
   <h3>Entries</h3>
   <p id="sampleNote" hidden>These are sample entries so you can see the dashboards working. They disappear when you add your first real entry.</p>
@@ -225,6 +244,15 @@ td.amt,th.amt{text-align:right}
  </div>
 </section>
 
+<div class="sheet" id="setPanel" hidden role="dialog" aria-modal="true" aria-labelledby="spTitle">
+ <div class="shead"><h2 id="spTitle">Customise</h2><button type="button" id="spClose">Done</button></div>
+ <section class="wrap" style="padding-block:20px">
+  <div class="panel">
+   <h3>Appearance</h3>
+   <p class="sub">Auto follows your phone's setting.</p>
+   <div class="tseg" role="group" aria-label="Theme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></div>
+  </div>
+ </section>
 <section class="wrap" style="padding-bottom:20px" id="syncSec">
  <div class="panel">
   <h3>Google Sheet sync</h3>
@@ -241,7 +269,7 @@ td.amt,th.amt{text-align:right}
  </div>
 </section>
 
-<section class="wrap" style="padding-bottom:56px" id="settings">
+<section class="wrap" id="settings" style="padding-bottom:24px">
  <div class="panel">
   <h3>Customise</h3>
   <p class="sub">Name the two of you, your savings sources and investment, set monthly targets and a spending budget, and edit the category lists. Renaming keeps past entries linked.</p>
@@ -266,6 +294,13 @@ td.amt,th.amt{text-align:right}
   </form>
  </div>
 </section>
+</div>
+<nav class="bnav" aria-label="Main">
+ <button type="button" data-n="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Dashboard</button>
+ <button type="button" data-n="add"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</button>
+ <button type="button" data-n="entries"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Entries</button>
+ <button type="button" data-n="set"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Customise</button>
+</nav>
 <div id="toast" role="status" aria-live="polite"><span id="tMsg"></span><button id="tBtn" type="button" hidden>Undo</button></div>
 
 <script>
@@ -366,7 +401,7 @@ function render(){
  $('#catD').innerHTML=catRows(ds,'--out',dly||1);
  $('#catM').innerHTML=catRows(mt.filter(t=>modeOf(t)==='monthly'),'--mon',mon||1);
  const b=st.budget;
- $('#budBlock').innerHTML=b>0?`<div class="cap">Budget: ${money(spent)} of ${money(b)} spent · ${spent>b?'<span class="neg">'+money(spent-b)+' over</span>':money(b-spent)+' left'} · ${money(dly/Math.max(days,1))} a day on daily costs</div><div class="meter" style="margin-bottom:14px"><i style="width:${Math.min(spent/b,1)*100}%;background:var(${spent>b?'--out':'--acc'})"></i></div>`:`<div class="cap" style="margin-bottom:12px">${money(dly/Math.max(days,1))} a day on daily costs · no budget set (Customise)</div>`;
+ $('#budBlock').innerHTML=b>0?`<div class="cap">Budget: ${money(spent)} of ${money(b)} spent · ${spent>b?'<span class="neg">'+money(spent-b)+' over</span>':money(b-spent)+' left'} · ${money(dly/Math.max(days,1))} a day on daily costs</div><div class="meter" style="margin-bottom:14px"><i style="width:${Math.min(spent/b,1)*100}%;background:var(${spent>b?'--out':'--acc'})"></i></div>`:`<div class="cap" style="margin-bottom:12px">${money(dly/Math.max(days,1))} a day on daily costs · no budget set (set one in Customise)</div>`;
  /* savings jars */
  const jars=[0,1,2].map(i=>({n:st.save[i].n,t:st.save[i].t,c:'--sav',m:mt.filter(x=>modeOf(x)==='save'&&x.cat==='s'+i).reduce((a,x)=>a+x.amt,0),all:all.filter(x=>modeOf(x)==='save'&&x.cat==='s'+i&&x.date.slice(0,7)<=k).reduce((a,x)=>a+x.amt,0)}));
  jars.push({n:st.inv.n,t:st.inv.t,c:'--inv',m:inv,all:all.filter(x=>modeOf(x)==='inv'&&x.date.slice(0,7)<=k).reduce((a,x)=>a+x.amt,0),inv:1});
@@ -452,7 +487,30 @@ $('#tBtn').onclick=async()=>{if(lastDel){const t=lastDel;lastDel=null;await put(
 $('#q').oninput=render;$('#fType').onchange=render;$('#fWho').onchange=render;
 $('#prev').onclick=()=>{cur=shift(cur,-1);render()};$('#next').onclick=()=>{cur=shift(cur,1);render()};
 $('#today').onclick=()=>{cur={y:now.getFullYear(),m:now.getMonth()};render()};
-$('#goSet').onclick=()=>{$('#settings').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('#sN0').focus({preventScroll:true}),400)};
+/* theme */
+function applyTheme(t){const r=document.documentElement;if(t==='light'||t==='dark')r.dataset.theme=t;else delete r.dataset.theme;
+ try{localStorage.setItem('ml.theme',t)}catch{}
+ const dark=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ $('#thBtn').textContent=dark?'Light':'Dark';
+ document.querySelector('meta[name=theme-color]').setAttribute('content',dark?'#12352f':'#008069');
+ document.querySelectorAll('.tseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));drawDaily()}
+let theme='auto';try{theme=localStorage.getItem('ml.theme')||'auto'}catch{}
+$('#thBtn').onclick=()=>{const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);theme=dark?'light':'dark';applyTheme(theme)};
+document.querySelector('.tseg').onclick=e=>{const b=e.target.closest('button');if(b){theme=b.dataset.t;applyTheme(theme)}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(theme==='auto')applyTheme('auto')});
+/* bottom bar + customise screen */
+function navOn(n){document.querySelectorAll('.bnav button').forEach(b=>b.classList.toggle('on',b.dataset.n===n))}
+function openSet(){const p=$('#setPanel');if(!p.hidden)return;fillSet();gShow();p.hidden=false;p.scrollTop=0;document.body.style.overflow='hidden';navOn('set');try{history.pushState({set:1},'','#customise')}catch{}}
+function closeSet(back){const p=$('#setPanel');if(p.hidden)return;p.hidden=true;document.body.style.overflow='';navOn('home');if(back!==false&&history.state&&history.state.set){try{history.back()}catch{}}}
+addEventListener('popstate',()=>closeSet(false));
+$('#spClose').onclick=()=>closeSet();
+document.querySelector('.bnav').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;
+ if(n==='set'){openSet();return}
+ closeSet();navOn(n);
+ if(n==='home')scrollTo({top:0,behavior:'smooth'});
+ if(n==='add'){$('#form').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#fAmt').focus({preventScroll:true}),350)}
+ if(n==='entries')$('#entries').scrollIntoView({behavior:'smooth',block:'start'})};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSet()});
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if(e.key==='ArrowLeft')$('#prev').click();if(e.key==='ArrowRight')$('#next').click()});
 
 /* settings */
@@ -485,7 +543,7 @@ async function saveSettings(){db0.set=set;db0.setTs=Date.now();db0.setPend=true;
 function kick(){clearTimeout(kt);kt=setTimeout(()=>sync(),1200)}
 const ago=t=>{if(!t)return'not yet';const x=(Date.now()-t)/1000;if(x<60)return'just now';if(x<3600)return Math.round(x/60)+' min ago';const d=new Date(t);return(d.toDateString()===new Date().toDateString()?'today':d.getDate()+' '+MN[d.getMonth()])+' at '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
 function status(){const n=Object.keys(db0.pend).length+(db0.setPend?1:0),w=n?n+' change'+(n>1?'s':'')+' waiting':'';let m;
- if(!db0.url)m='Saved on this phone. Connect your Google Sheet below to back up and share.';
+ if(!db0.url)m='Saved on this phone. Tap Customise to connect your Google Sheet.';
  else if(syncing)m='Syncing with Google Sheet…';
  else if(!navigator.onLine)m='Offline. '+(n?w+'; they sync when you are back online.':'Everything is saved on this phone.');
  else if(db0.err)m=db0.err+(n?' · '+w:'');
@@ -544,7 +602,7 @@ $('#install').onclick=async()=>{if(!dip)return;dip.prompt();try{await dip.userCh
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage?.persist?.()}catch{}
 
-load();apply();loaded=true;readHash();fillSet();resetForm();render();gShow();status();sync();
+applyTheme(theme);load();apply();loaded=true;readHash();if(location.hash==='#customise'){history.replaceState(null,'',location.pathname);openSet()}fillSet();resetForm();render();gShow();status();sync();
 }
 </script>
 </body>
