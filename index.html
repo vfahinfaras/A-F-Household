@@ -21,7 +21,7 @@
    COLOUR off-white page, white panels, WhatsApp green band and buttons; blue income, magenta daily, plum monthly, green savings, gold investment
    TYPE Red Hat Display 800 for figures and titles, Red Hat Text for everything else
    LAYOUT band with month + four figures; form beside chart; expenses beside savings; trend; entries; customise. Phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#f4f0e8,#0b141a);--ink:light-dark(#10302b,#e9edef);--band:light-dark(#008069,#12352f);--acc:light-dark(#008069,#00a884);--panel:light-dark(#fff,#111b21);--line:light-dark(#e3dccf,#233138);--mut:light-dark(#5a6b66,#8696a0);--in:light-dark(#1f5fe0,#78a2ff);--out:light-dark(#d10f58,#ff5c95);--mon:light-dark(#7a1f6e,#d47ac6);--sav:light-dark(#1a9e4b,#25d366);--inv:light-dark(#b37800,#f2b632)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f0e8,#0b141a);--ink:light-dark(#10302b,#e9edef);--band:light-dark(#008069,#12352f);--acc:light-dark(#008069,#00a884);--panel:light-dark(#fff,#111b21);--line:light-dark(#e3dccf,#233138);--mut:light-dark(#5a6b66,#8696a0);--in:light-dark(#1f5fe0,#78a2ff);--out:light-dark(#d10f58,#ff5c95);--mon:light-dark(#7a1f6e,#d47ac6);--sav:light-dark(#1a9e4b,#25d366);--din:light-dark(#c2410c,#fb923c);--dout:light-dark(#475569,#a3b1c6);--inv:light-dark(#b37800,#f2b632)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -143,6 +143,8 @@ svg text{font:13px "Red Hat Text",sans-serif;fill:var(--mut);paint-order:stroke;
 .mon .v{text-align:right}
 .empty{color:var(--mut);font-size:15px;padding:14px 0}
 .neg{color:var(--out)}
+.debts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:0 24px}
+.dsum{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0 0 6px;font-size:15px}
 @media(max-width:860px){.grid,.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.split{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -158,6 +160,9 @@ svg text{font:13px "Red Hat Text",sans-serif;fill:var(--mut);paint-order:stroke;
     </div>
     <label for="fCat" id="fCatL">Category</label>
     <select id="fCat"></select>
+    <input id="fParty" list="parties" maxlength="40" placeholder="e.g. Rafi, Bank loan, KSFE loan" hidden>
+    <datalist id="parties"></datalist>
+    <p class="sub" id="debtHint" hidden style="margin:6px 0 0">Debt in: money you borrowed or got back. Debt out: money you repaid or lent.</p>
     <label for="fNote">Note</label>
     <input id="fNote" type="text" maxlength="120" placeholder="e.g. Vegetables at Rythu Bazaar">
     <span class="lbl" id="whoL">Paid by</span>
@@ -227,6 +232,13 @@ td.amt,th.amt{text-align:right}
 #toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:8px;height:36px;padding:0 12px;font-weight:700}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px;text-align:left}.stack td.act{justify-content:flex-end}.stack td.act::before{content:none}}
 </style>
+<section class="wrap" style="padding-bottom:20px">
+ <div class="panel">
+  <h3 id="dbTitle">Debts</h3>
+  <p class="sub">Running balance with each person or lender up to the end of this month. Debt in adds to what you owe; debt out reduces it, or means they owe you.</p>
+  <div id="debtBox"></div>
+ </div>
+</section>
 <section class="wrap" style="padding-bottom:20px" id="entries">
  <div class="panel">
   <h3>Entries</h3>
@@ -306,7 +318,8 @@ td.amt,th.amt{text-align:right}
 <script>
 {
 const $=s=>document.querySelector(s);
-const MODES={daily:{l:'Daily expense',c:'--out',k:'Category'},monthly:{l:'Monthly expense',c:'--mon',k:'Category'},in:{l:'Income',c:'--in',k:'Source'},save:{l:'Savings',c:'--sav',k:'Savings source'},inv:{l:'Investment',c:'--inv',k:'Investment'}};
+const MODES={daily:{l:'Daily expense',c:'--out',k:'Category'},monthly:{l:'Monthly expense',c:'--mon',k:'Category'},in:{l:'Income',c:'--in',k:'Source'},save:{l:'Savings',c:'--sav',k:'Savings source'},inv:{l:'Investment',c:'--inv',k:'Investment'},din:{l:'Debt in',c:'--din',k:'Lender / person'},dout:{l:'Debt out',c:'--dout',k:'Lender / person'}};
+const isDebt=m=>m==='din'||m==='dout';
 const DEF={people:['Faheem','Ahla'],budget:0,save:[{n:'KSFE1',t:0},{n:'KSFE2',t:0},{n:'KURI',t:0}],inv:{n:'Mutual fund SIP',t:0},
  cats:{daily:['Food & groceries','Eating out','Transport','Shopping','Health','Entertainment','Personal care','Other'],
   monthly:['Rent & housing','Utilities & bills','Phone & internet','Subscriptions','Insurance','Fees','Repairs & maintenance','Gifts & donations','Travel','Miscellaneous'],
@@ -363,6 +376,9 @@ const sample=(()=>{let s=42;const r=()=>(s=s*16807%2147483647)/2147483647;const 
   add('save',3000,'s1',d(5),'KSFE chitty instalment');
   if(k!==0||last>=12)add('save',2000,'s2',d(12),'Kuri contribution');
   add('inv',5000,'inv',d(5),'Monthly SIP');
+  if(k===-4)add('din',20000,'Rafi',d(10),'Borrowed for laptop','p0');
+  if(k===-2||k===-1)add('dout',5000,'Rafi',d(15),'Repayment','p0');
+  if(k===0)add('dout',2000,'Anu',d(4),'Lent for fees','p1');
   for(let i=0;i<last;i+=1+Math.floor(r()*3)){const p=r(),day=i+1;
    if(p<.4)add('daily',150+r()*500,'Food & groceries',d(day),['Vegetables','Milk and bread','Weekly groceries','Fruit'][Math.floor(r()*4)]);
    else if(p<.65)add('daily',60+r()*220,'Transport',d(day),['Auto to campus','Metro card top-up','Cab'][Math.floor(r()*3)]);
@@ -388,7 +404,7 @@ function render(){
  $('#kIn').textContent=money(inc);$('#kInD').textContent=mt.filter(t=>modeOf(t)==='in').length+' entries';
  $('#kOut').textContent=money(spent);$('#kOutD').textContent=money(dly)+' daily · '+money(mon)+' monthly';
  $('#kSav').textContent=money(kept);$('#kSavD').textContent=money(sav)+' saved · '+money(inv)+' invested';
- $('#kLeft').textContent=sgn(left);$('#kLeftD').textContent=inc>0?Math.round(kept/inc*100)+'% of income saved or invested':'No income logged';
+ $('#kLeft').textContent=sgn(left);const dIn=sumBy(mt,'din'),dOut=sumBy(mt,'dout');$('#kLeftD').textContent=(inc>0?Math.round(kept/inc*100)+'% saved or invested':'No income logged')+(dIn||dOut?' · '+sgn(left+dIn-dOut)+' after debts':'');
  let f;
  if(!loaded)f='Loading your ledger…';
  else if(!mt.length)f='Nothing logged for '+MF[cur.m]+' yet.';
@@ -416,6 +432,13 @@ function render(){
  const topW=[...wr].filter(x=>x.w==='p0'||x.w==='p1').sort((a,b)=>(b.d+b.m)-(a.d+a.m))[0];
  $('#wTitle').textContent=spent&&topW&&topW.d+topW.m>0?whoName(topW.w)+' paid '+Math.round((topW.d+topW.m)/spent*100)+'% of spending':'Who spent what';
  $('#whoBox').innerHTML=wr.map(x=>`<div class="jar"><b>${esc(whoName(x.w))}</b><span class="nw"><b>${money(x.d+x.m)}</b>${spent?' <span class="cap">'+Math.round((x.d+x.m)/spent*100)+'%</span>':''}</span><div class="meter"><i style="width:${((x.d+x.m)/wm*100).toFixed(1)}%;background:var(${x.w==='joint'?'--mon':x.w==='p0'?'--in':x.w==='p1'?'--out':'--mut'})"></i></div><small>${money(x.d)} daily · ${money(x.m)} monthly · ${money(x.i)} received · ${money(x.k)} saved or invested</small></div>`).join('');
+ /* debts */
+ const dAll=all.filter(t=>isDebt(modeOf(t))&&t.date.slice(0,7)<=k),dp={};
+ dAll.forEach(t=>{const p=dp[t.cat]||(dp[t.cat]={bal:0,mi:0,mo:0});const v=modeOf(t)==='din'?t.amt:-t.amt;p.bal+=v;if(t.date.slice(0,7)===k){if(v>0)p.mi+=t.amt;else p.mo+=t.amt}});
+ const dl=Object.entries(dp).filter(([n,p])=>Math.round(p.bal)!==0||p.mi||p.mo).sort((a,b)=>Math.abs(b[1].bal)-Math.abs(a[1].bal));
+ const owe=dl.reduce((a,[,p])=>a+Math.max(p.bal,0),0),owed=dl.reduce((a,[,p])=>a+Math.max(-p.bal,0),0);
+ $('#dbTitle').textContent=owe||owed?'Debts: you owe '+money(owe)+(owed?', others owe you '+money(owed):''):'Debts';
+ $('#debtBox').innerHTML=dl.length?`<div class="dsum"><span>You owe <b class="nw" style="color:var(--din)">${money(owe)}</b></span><span>Owed to you <b class="nw" style="color:var(--dout)">${money(owed)}</b></span></div><div class="debts">`+dl.map(([n,p])=>{const b=Math.round(p.bal);return `<div class="jar"><b>${esc(n)}</b><span class="nw" style="font-weight:700;color:var(${b>0?'--din':b<0?'--dout':'--mut'})">${b>0?'You owe '+money(b):b<0?'Owes you '+money(-b):'Settled'}</span><small>${p.mi||p.mo?'This month: '+(p.mi?money(p.mi)+' in':'')+(p.mi&&p.mo?' · ':'')+(p.mo?money(p.mo)+' out':''):'No change this month'}</small></div>`}).join('')+'</div>':'<div class="empty">No debts recorded. Add a Debt in or Debt out entry to track one.</div>';
  /* trend */
  const ms=[-5,-4,-3,-2,-1,0].map(i=>shift(cur,i)).map(c=>{const kk=key(c.y,c.m);const x=all.filter(t=>t.date.slice(0,7)===kk);return{c,i:sumBy(x,'in'),o:sumBy(x,'daily')+sumBy(x,'monthly'),s:sumBy(x,'save')+sumBy(x,'inv')}});
  const tm=Math.max(1,...ms.map(x=>Math.max(x.i,x.o,x.s)));
@@ -424,7 +447,7 @@ function render(){
  const q=$('#q').value.trim().toLowerCase(),ft=$('#fType').value,fw=$('#fWho').value;
  const rows=mt.filter(t=>(!ft||modeOf(t)===ft)&&(!fw||(WHO.includes(t.who)?t.who:'none')===fw)&&(!q||(t.note+' '+nameOf(t)+' '+whoName(t.who)).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
  const smp=isSample();
- $('#rows').innerHTML=rows.map(t=>{const m=modeOf(t),M=MODES[m],[y,mm,d]=t.date.split('-');return `<tr><td data-l="Date" class="nw">${+d} ${MN[+mm-1]}</td><td data-l="Type" class="nw"><span class="dot" style="background:var(${M.c})"></span>${M.l}</td><td data-l="Who" class="nw">${esc(whoName(t.who))}</td><td data-l="Category"><span class="tag">${esc(nameOf(t))}</span></td><td data-l="Note" class="note">${esc(t.note)}</td><td data-l="Amount" class="amt nw" style="color:var(${M.c});font-weight:700">${m==='in'?'+':m==='daily'||m==='monthly'?'−':''}${money(t.amt)}</td><td class="act">${smp?'':`<button data-e="${esc(t.id)}">Edit</button><button data-d="${esc(t.id)}">Delete</button>`}</td></tr>`}).join('');
+ $('#rows').innerHTML=rows.map(t=>{const m=modeOf(t),M=MODES[m],[y,mm,d]=t.date.split('-');return `<tr><td data-l="Date" class="nw">${+d} ${MN[+mm-1]}</td><td data-l="Type" class="nw"><span class="dot" style="background:var(${M.c})"></span>${M.l}</td><td data-l="Who" class="nw">${esc(whoName(t.who))}</td><td data-l="Category"><span class="tag">${esc(nameOf(t))}</span></td><td data-l="Note" class="note">${esc(t.note)}</td><td data-l="Amount" class="amt nw" style="color:var(${M.c});font-weight:700">${m==='in'||m==='din'?'+':m==='daily'||m==='monthly'||m==='dout'?'−':''}${money(t.amt)}</td><td class="act">${smp?'':`<button data-e="${esc(t.id)}">Edit</button><button data-d="${esc(t.id)}">Delete</button>`}</td></tr>`}).join('');
  $('#noRows').hidden=rows.length>0;
  const fv=$('#fWho').value;$('#fWho').innerHTML='<option value="">Everyone</option>'+[...WHO,'none'].map(w=>`<option value="${w}">${esc(whoName(w))}</option>`).join('');$('#fWho').value=fv;
  drawDaily(mt);
@@ -460,20 +483,23 @@ const ro=new ResizeObserver(()=>drawDaily());ro.observe($('#dailyBox'));
 $('#seg').innerHTML=Object.entries(MODES).map(([k,v])=>`<button type="button" data-m="${k}" aria-pressed="false">${v.l}</button>`).join('');
 $('#fType').innerHTML='<option value="">All types</option>'+Object.entries(MODES).map(([k,v])=>`<option value="${k}">${v.l}</option>`).join('');
 function opts(m,keep){const st=set;let o;
+ const dm=isDebt(m);$('#fCat').hidden=dm;$('#fParty').hidden=!dm;$('#debtHint').hidden=!dm;$('#fCatL').htmlFor=dm?'fParty':'fCat';
+ if(dm){const ps=[...new Set(data().filter(t=>isDebt(modeOf(t))).map(t=>t.cat))].sort();$('#parties').innerHTML=ps.map(p=>`<option value="${esc(p)}">`).join('');$('#fParty').value=keep||'';return}
  if(m==='save')o=st.save.map((x,i)=>[`s${i}`,x.n]);else if(m==='inv')o=[['inv',st.inv.n]];else{o=st.cats[m].map(c=>[c,c]);if(keep&&!st.cats[m].includes(keep))o.push([keep,keep])}
  $('#fCat').innerHTML=o.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');if(keep)$('#fCat').value=keep}
 function setWho(w){who=WHO.includes(w)?w:'joint';$('#who').innerHTML=WHO.map(x=>`<button type="button" data-w="${x}" aria-pressed="${x===who}">${esc(whoForm(x))}</button>`).join('')}
 $('#who').onclick=e=>{const b=e.target.closest('button');if(!b)return;setWho(b.dataset.w);try{localStorage.setItem('moneyLedger.who',who)}catch{}};
 function setMode(m,keep){mode=m;document.querySelectorAll('#seg button').forEach(b=>{const on=b.dataset.m===m;b.setAttribute('aria-pressed',on);b.style.background=on?`var(${MODES[b.dataset.m].c})`:''});
- opts(m,keep);$('#fCatL').textContent=MODES[m].k;$('#whoL').textContent=m==='in'?'Received by':m==='save'||m==='inv'?'Put in by':'Paid by';setWho(who);$('#save').textContent=editId?'Save changes':'Add '+MODES[m].l.toLowerCase()}
+ opts(m,keep);$('#fCatL').textContent=MODES[m].k;$('#whoL').textContent=m==='in'||m==='din'?'Received by':m==='save'||m==='inv'?'Put in by':'Paid by';setWho(who);$('#save').textContent=editId?'Save changes':'Add '+MODES[m].l.toLowerCase()}
 $('#seg').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
 function resetForm(){editId=null;try{const w=localStorage.getItem('moneyLedger.who');if(WHO.includes(w))who=w}catch{}$('#form').reset();$('#fDate').value=ymd(new Date());$('#fTitle').textContent='Add an entry';$('#cancel').style.display='none';setMode(mode)}
 $('#cancel').onclick=resetForm;
 $('#form').addEventListener('submit',async e=>{e.preventDefault();
  const amt=Math.round(parseFloat($('#fAmt').value)*100)/100;if(!(amt>0)){$('#fAmt').focus();return}
+ if(isDebt(mode)&&!$('#fParty').value.trim()){$('#fParty').focus();toast('Enter who the debt is with');return}
  const date=$('#fDate').value||ymd(new Date());
  const old=editId?real.find(t=>t.id===editId):null;
- const t={id:editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),kind:'tx',mode,type:mode==='in'?'in':mode==='save'||mode==='inv'?mode:'out',amt,who,cat:$('#fCat').value,date,note:$('#fNote').value.trim().slice(0,120),ts:old?.ts||Date.now()};
+ const t={id:editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),kind:'tx',mode,type:mode==='in'?'in':mode==='save'||mode==='inv'||isDebt(mode)?mode:'out',amt,who,cat:isDebt(mode)?$('#fParty').value.trim().slice(0,40):$('#fCat').value,date,note:$('#fNote').value.trim().slice(0,120),ts:old?.ts||Date.now()};
  const was=!!editId;await put(t);
  const [y,m]=date.split('-');cur={y:+y,m:+m-1};
  resetForm();toast(was?'Entry updated':MODES[t.mode].l+' added');$('#fAmt').focus();
@@ -526,7 +552,7 @@ $('#setReset').onclick=fillSet;
 
 $('#copy').onclick=async()=>{const k=key(cur.y,cur.m);const rows=data().filter(t=>t.date.slice(0,7)===k).sort((a,b)=>a.date.localeCompare(b.date));
  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
- const csv=['Date,Type,Who,Category,Note,Amount',...rows.map(t=>{const m=modeOf(t);return[t.date,MODES[m].l,q(whoName(t.who)),q(nameOf(t)),q(t.note),(m==='daily'||m==='monthly'?'-':'')+t.amt].join(',')})].join('\n');
+ const csv=['Date,Type,Who,Category,Note,Amount',...rows.map(t=>{const m=modeOf(t);return[t.date,MODES[m].l,q(whoName(t.who)),q(nameOf(t)),q(t.note),(m==='daily'||m==='monthly'||m==='dout'?'-':'')+t.amt].join(',')})].join('\n');
  try{await navigator.clipboard.writeText(csv);toast('Copied '+rows.length+' rows — paste into Excel or Sheets')}catch{toast('Copy was blocked by the browser')}};
 
 /* storage: this phone first, then the Google Sheet when online */
@@ -591,6 +617,7 @@ $('#gLink').onclick=async()=>{if(!db0.url){$('#gMsg').textContent='Connect first
  const link=location.origin+location.pathname+'#setup='+btoa(JSON.stringify({u:db0.url,k:db0.key}));
  const o=$('#gLinkOut');o.value=link;o.hidden=false;o.select();
  try{await navigator.clipboard.writeText(link);toast('Link copied. Send it to the other phone and open it there')}catch{toast('Copy the link from the box')}};
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#setup=')){readHash();gShow();sync(true)}});
 function readHash(){const h=location.hash;if(!h.startsWith('#setup='))return;
  try{const v=JSON.parse(atob(h.slice(7)));if(v.u&&v.k){db0.url=v.u;db0.key=v.k;db0.err='';persist();toast('Connected to your Google Sheet')}}catch{}
  history.replaceState(null,'',location.pathname)}
