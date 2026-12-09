@@ -1,6 +1,6 @@
 {
-  "name": "Money Ledger",
-  "short_name": "Ledger",
+  "name": "A-F Household",
+  "short_name": "A-F Household",
   "description": "Track daily and monthly expenses, income, savings and investment. Works offline and syncs to Google Sheets.",
   "start_url": "./",
   "scope": "./",
