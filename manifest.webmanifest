@@ -1,6 +1,6 @@
 {
-  "name": "Fahla Homebase",
-  "short_name": "Fahla Homebase",
+  "name": "Fahh!",
+  "short_name": "Fahh!",
   "description": "Track daily and monthly expenses, income, savings and investment. Works offline and syncs to Google Sheets.",
   "start_url": "./",
   "scope": "./",
